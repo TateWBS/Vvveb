@@ -1,0 +1,16 @@
+; Optional TateWBS IONOS profile. Review and merge, never overwrite host settings blindly.
+; Effective limits are subject to the hosting contract and PHP handler.
+memory_limit = 256M
+upload_max_filesize = 64M
+post_max_size = 80M
+max_execution_time = 60
+max_input_vars = 5000
+display_errors = Off
+display_startup_errors = Off
+log_errors = On
+session.use_strict_mode = On
+session.use_only_cookies = On
+session.cookie_httponly = On
+; Confirm all site requests use HTTPS before enabling:
+; session.cookie_secure = On
+; No hardcoded paths, extension loading or disabled-function overrides.

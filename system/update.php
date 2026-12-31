@@ -96,37 +96,38 @@ class Update {
 	 * @return string|true True if all permissions are fine, or the first unwritable path.
 	 */
 	private function checkFolderPermissions(string $dir): string|true {
-		$skip       = ['install', 'locale', 'vendor', 'plugins', 'config'];
-		$unwritable = [];
-
+		$skip = ['install', 'locale', 'vendor', 'plugins', 'config', '.git'];
 		$handle = @opendir($dir);
-
-		while (false !== ($file = readdir($handle))) {
-			$full = $dir . DS . $file;
-
-			if (($file != '.') &&
-				($file != '..') && !in_array($file, $skip)) {
+		if ($handle === false) {
+			return $dir;
+		}
+		try {
+			while (false !== ($file = readdir($handle))) {
+				if ($file === '.' || $file === '..' || in_array($file, $skip, true)) {
+					continue;
+				}
+				$full = $dir . DS . $file;
+				// Never follow or chmod a symlink in the permission scan.
+				if (is_link($full)) {
+					continue;
+				}
 				if (is_dir($full)) {
-					if (!is_writable($full)) {
-						if (!@chmod($full, CHMOD_DIR)) {
-							return $full;
-						}
+					if (!is_writable($full) && !@chmod($full, CHMOD_DIR)) {
+						return $full;
 					}
-
 					$result = $this->checkFolderPermissions($full);
-
 					if ($result !== true) {
 						return $result;
 					}
-				}
-				if ((substr_compare($full, '.php', -4) === 0) && !is_writable($full)) {
+				} elseif (substr_compare($full, '.php', -4) === 0 && !is_writable($full)) {
 					if (!@chmod($full, CHMOD_FILE)) {
 						return $full;
 					}
 				}
 			}
+		} finally {
+			closedir($handle);
 		}
-
 		return true;
 	}
 
@@ -159,21 +160,25 @@ class Update {
 	 * @return string|false Path to the downloaded file, or false on failure.
 	 */
 	public static function download(string $url): string|false {
-		$temp = @tempnam(sys_get_temp_dir(), 'vvveb_update');
-
-		if (!$temp) {
-			$temp = @tmpfile();
+		// A shared host may restrict the system temp directory.
+		$temp = @tempnam(sys_get_temp_dir(), 'vvveb_update_');
+		if ($temp === false && is_dir(DIR_CACHE) && is_writable(DIR_CACHE)) {
+			$temp = @tempnam(DIR_CACHE, 'vvveb_update_');
 		}
-
-		//if temp still fails use cache dir, some shared hosting have this issue
-		if (!$temp) {
-			$temp = DIR_CACHE . APP . '.update.' . md5($url) . '.zip';
+		if ($temp === false) {
+			return false;
 		}
-
-		if ($content = download($url)) {
-			$f  = file_put_contents($temp, $content, LOCK_EX);
-			if ($f) {
-				return $temp;
+		$success = false;
+		try {
+			if ($content = download($url)) {
+				if (file_put_contents($temp, $content, LOCK_EX) === strlen($content)) {
+					$success = true;
+					return $temp;
+				}
+			}
+		} finally {
+			if (!$success) {
+				@unlink($temp);
 			}
 		}
 
@@ -227,7 +232,7 @@ class Update {
 	public function moveFolders(): bool {
 		ignore_user_abort(true);
 
-		$skipFolders  = ['plugins', 'public', 'storage', 'install', 'config', 'locale', 'env.php'];
+		$skipFolders  = ['plugins', 'public', 'storage', 'install', 'config', 'locale', 'env.php', 'php.ini'];
 		$backupFolder = DIR_BACKUP . 'update-' . V_VERSION . '-' . date('Y-m-d_H-i-s');
 
 		if (!is_dir($backupFolder) && !@mkdir($backupFolder, 0755, true)) {
@@ -326,7 +331,7 @@ class Update {
 	 * @return bool Result of copyFolder.
 	 */
 	public function copyCore(): bool {
-		$skipFolders = ['plugins', 'public', 'storage', 'system', 'app', 'admin', 'install', 'config', 'vendor', 'env.php'];
+		$skipFolders = ['plugins', 'public', 'storage', 'system', 'app', 'admin', 'install', 'config', 'vendor', 'env.php', 'php.ini'];
 
 		return $this->copyFolder($this->workDir, DIR_ROOT, $skipFolders);
 	}

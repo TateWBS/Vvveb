@@ -26,3 +26,7 @@ The source and previously supplied installation ZIP contain different blob hashe
 5. Verify a staging copy of Fairview Inn from a consistent file/database backup before any live rollout. DDL may auto-commit. Rollback requires restoring both database and files.
 
 Upstream synchronization: sync master, then merge master into development through a reviewed PR; resolve conflicts and retest. Never force-push development or stable to match upstream. Keep official marketplace updates separate from custom client themes and plugins.
+
+## Primary hosting profile
+
+See [IONOS Ultimate](ionos/README.md) for shared-hosting deployment gates, PHP settings and the read-only CLI preflight. Do not overwrite a live site's configuration.
