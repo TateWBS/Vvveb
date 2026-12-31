@@ -45,6 +45,13 @@ class Update extends Base {
 	 */
 	public function __construct() {
 		$this->update = new UpdateSys();
+		// Compare installed schema before copying incoming installer files.
+		if (defined('DB_ENGINE') && DB_ENGINE === 'mysqli') {
+			$position = array_search('copyInstall', $this->steps, true);
+			array_splice($this->steps, $position, 1);
+			$after = array_search('createNewTables', $this->steps, true);
+			array_splice($this->steps, $after + 1, 0, ['copyInstall']);
+		}
 	}
 
 	/**
@@ -102,6 +109,7 @@ class Update extends Base {
 		ignore_user_abort(true);
 		$step = $this->request->get['step'] ?? false;
 		$next = false;
+		$position = false;
 
 		if ($step && (($position = array_search($step, $this->steps)) !== false)) {
 			if (method_exists($this, $step) && $this->$step()) {
@@ -140,7 +148,7 @@ class Update extends Base {
 				$this->redirect($url);
 			}
 		} else {
-			if ($position = count($this->steps)) {
+			if ($position === count($this->steps) && !isset($url['error'])) {
 				$message = __('Update finished');
 
 				if ($this->request->isAjax()) {
@@ -150,6 +158,11 @@ class Update extends Base {
 
 					$this->index();
 				}
+			} else {
+				if ($this->request->isAjax()) {
+					exit(json_encode(['error' => $url['error'] ?? __('Update stopped'), 'url' => url(['module' => 'tools/update'])]));
+				}
+				$this->index();
 			}
 		}
 	}

@@ -227,7 +227,7 @@ class Update {
 	public function moveFolders(): bool {
 		ignore_user_abort(true);
 
-		$skipFolders  = ['plugins', 'public', 'storage', 'install', 'config', 'locale'];
+		$skipFolders  = ['plugins', 'public', 'storage', 'install', 'config', 'locale', 'env.php'];
 		$backupFolder = DIR_BACKUP . 'update-' . V_VERSION . '-' . date('Y-m-d_H-i-s');
 
 		if (!is_dir($backupFolder) && !@mkdir($backupFolder, 0755, true)) {
@@ -337,7 +337,7 @@ class Update {
 	 * @return bool Result of copyFolder.
 	 */
 	public function copyConfig(): bool {
-		$skip = ['plugins.php', 'mail.php', 'sites.php', 'app.php', 'admin.php', 'rest.php', 'graphql.php'];
+		$skip = ['db.php', 'plugins.php', 'mail.php', 'sites.php', 'app.php', 'admin.php', 'rest.php', 'graphql.php'];
 
 		return $this->copyFolder($this->workDir . DS . 'config', DIR_ROOT . DS . 'config', $skip);
 	}
@@ -382,6 +382,10 @@ class Update {
 	 * @return bool Always returns true.
 	 */
 	public function createNewTables(): bool {
+		if (DB_ENGINE === 'mysqli') {
+			require_once __DIR__ . '/tatewbs-mysqli-migration.php';
+			return TateWbsMysqliMigration::createMissingTables(Db::getInstance(), $this->workDir . DS . 'install/sql/mysqli/schema', DB_PREFIX);
+		}
 		$db         = \Vvveb\System\Db::getInstance();
 		$tableNames = $db->getTableNames();
 
@@ -453,6 +457,10 @@ class Update {
 	 * @return bool Always returns true.
 	 */
 	public function addNewColumns(): bool {
+		if (DB_ENGINE === 'mysqli') {
+			require_once __DIR__ . '/tatewbs-mysqli-migration.php';
+			return TateWbsMysqliMigration::addNewColumns(Db::getInstance(), DIR_ROOT . 'install/sql/mysqli/schema', $this->workDir . DS . 'install/sql/mysqli/schema', DB_PREFIX);
+		}
 		$db         = \Vvveb\System\Db::getInstance();
 		$tableNames = $db->getTableNames();
 		$q          = $db->quote;
