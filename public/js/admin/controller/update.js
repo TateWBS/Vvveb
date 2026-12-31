@@ -46,7 +46,8 @@ class UpdateController {
 					if (progressMessage) progressMessage.textContent = '';
 					
 					if (json['error']) {
-						if (progressBar) progressBar.classList.add('bg-danger');
+						if (progressBar) { progressBar.classList.remove('bg-success'); progressBar.classList.add('bg-danger'); }
+						if (progressSuccess) progressSuccess.textContent = '';
 						if (progressError) {
 							progressError.textContent = json['error'];
 						}
